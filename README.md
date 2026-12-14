@@ -48,6 +48,21 @@ Sightglass runs 100% locally with zero outbound network telemetry and self-hoste
 
 See [SECURITY.md](SECURITY.md) and [security_best_practices_report.md](security_best_practices_report.md) for the full audit.
 
+## Download & Releases
+
+Prebuilt desktop installers are built automatically via [`.github/workflows/release.yml`](.github/workflows/release.yml):
+
+- **macOS (Apple Silicon & Intel):** `Sightglass_*_aarch64.dmg` / `Sightglass_*_x64.dmg`
+- **Windows (x64):** `Sightglass_*_x64-setup.exe` (NSIS installer) and `.msi`
+- **Linux (x64):** `.AppImage` and `.deb`
+
+To publish a new GitHub Release with `.dmg` and `.exe` downloads:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
 ## Getting started
 
 ### Prerequisites

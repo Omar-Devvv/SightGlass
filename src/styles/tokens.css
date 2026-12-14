@@ -1,110 +1,87 @@
-/* Sightglass Design System Tokens
- * World: Optical bench instruments and anodized graphite gauges.
- * Neutral ramp: Graphite with borosilicate teal accent (#2EC4B6 dark / #157F73 light).
- * Spacing: Strict 4px grid. Radii follow nested radius math.
+/* Sightglass Native Workbench Tokens
+ * Aesthetic: Swiss studio hardware / macOS Instruments split-pane workbench.
+ * Zero floating SaaS cards, zero gradients, crisp 1px structural rules.
  */
 
 :root {
-  /* Typography */
   --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* 4px Spacing Scale */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
+  --toolbar-h: 44px;
+  --strip-h: 58px;
+  --statusbar-h: 26px;
 
-  /* Nested Radius Scale */
-  --radius-keycap: 4px;
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --radius-panel: 16px;
-
-  /* Single Motion Easing Curve */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 150ms;
-  --dur-med: 200ms;
-  --dur-enter: 320ms;
-
-  /* Layout Dimensions */
-  --sidebar-width: 240px;
-  --topbar-height: 56px;
+  --dur: 140ms;
 }
 
+/* Studio Paper Light (default — daylight-legible native desktop instrument) */
 :root,
-[data-theme='dark'] {
-  color-scheme: dark;
-
-  --surface-rail: #0e1012;
-  --surface-canvas: #131619;
-  --surface-card: #181c20;
-  --surface-raised: #21262c;
-  --surface-hover: #262c33;
-
-  --hairline: rgba(236, 239, 242, 0.08);
-  --hairline-strong: rgba(236, 239, 242, 0.14);
-  --top-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-
-  --ink-primary: #eceff2;
-  --ink-secondary: #9aa3ae;
-  --ink-muted: #727c88;
-
-  /* Single instrument accent: Borosilicate Teal */
-  --accent: #2ec4b6;
-  --accent-muted: rgba(46, 196, 182, 0.14);
-  --accent-ink: #081716;
-
-  /* Secondary chart series (quiet neutral-cool steps) */
-  --series-mem: #7b8fa6;
-  --series-disk: #c89d54;
-  --series-net: #64748b;
-
-  /* Toned semantic states (meaning only) */
-  --sig-ok: #3db882;
-  --sig-warn: #d89b3c;
-  --sig-crit: #df5a57;
-  --sig-crit-bg: rgba(223, 90, 87, 0.12);
-  --sig-warn-bg: rgba(216, 155, 60, 0.12);
-  --sig-ok-bg: rgba(61, 184, 130, 0.12);
-
-  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.42);
-}
-
 [data-theme='light'] {
   color-scheme: light;
 
-  --surface-rail: #f1f3f5;
-  --surface-canvas: #f7f8fa;
-  --surface-card: #ffffff;
-  --surface-raised: #eceff2;
-  --surface-hover: #e5e9ee;
+  --bg-chrome: #f2f2ef;
+  --bg-pane: #ffffff;
+  --bg-band: #f8f8f6;
+  --bg-hover: #efefeb;
+  --bg-selected: #e4f2f0;
+  --bg-input: #ffffff;
+  --bg-well: #eaeae5;
 
-  --hairline: rgba(20, 23, 26, 0.09);
-  --hairline-strong: rgba(20, 23, 26, 0.16);
-  --top-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --rule: #dfdfd9;
+  --rule-strong: #c9c9c1;
 
-  --ink-primary: #14171a;
-  --ink-secondary: #4c5560;
-  --ink-muted: #6c7682;
+  --ink-1: #161614;
+  --ink-2: #4f4f4a;
+  --ink-3: #7e7e77;
 
-  --accent: #147a6e;
-  --accent-muted: rgba(20, 122, 110, 0.11);
-  --accent-ink: #ffffff;
+  /* Brand Borosilicate Teal */
+  --accent: #0d7a6f;
+  --accent-soft: rgba(13, 122, 111, 0.12);
 
-  --series-mem: #52657c;
-  --series-disk: #a67628;
-  --series-net: #6f7c8c;
+  /* Distinct instrument chart traces */
+  --trace-cpu: #0d7a6f;
+  --trace-mem: #475569;
+  --trace-disk: #b45309;
+  --trace-net: #64748b;
 
   --sig-ok: #15803d;
   --sig-warn: #b45309;
   --sig-crit: #b91c1c;
-  --sig-crit-bg: rgba(185, 28, 28, 0.08);
-  --sig-warn-bg: rgba(180, 83, 9, 0.08);
-  --sig-ok-bg: rgba(21, 128, 61, 0.08);
+  --sig-crit-bg: #fef2f2;
+  --sig-warn-bg: #fffbeb;
+}
 
-  --shadow-popover: 0 8px 24px rgba(15, 23, 42, 0.08);
+/* Carbon Bench Dark (true neutral graphite, zero navy/purple tint) */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-chrome: #161615;
+  --bg-pane: #1c1c1b;
+  --bg-band: #181817;
+  --bg-hover: #242422;
+  --bg-selected: #172d2b;
+  --bg-input: #141413;
+  --bg-well: #252523;
+
+  --rule: #2b2b29;
+  --rule-strong: #3d3d39;
+
+  --ink-1: #ecece8;
+  --ink-2: #a0a09a;
+  --ink-3: #71716b;
+
+  --accent: #2ec4b6;
+  --accent-soft: rgba(46, 196, 182, 0.14);
+
+  --trace-cpu: #2ec4b6;
+  --trace-mem: #8e9bab;
+  --trace-disk: #d99b38;
+  --trace-net: #788496;
+
+  --sig-ok: #3db882;
+  --sig-warn: #d89b3c;
+  --sig-crit: #e05d5a;
+  --sig-crit-bg: rgba(224, 93, 90, 0.12);
+  --sig-warn-bg: rgba(216, 155, 60, 0.12);
 }

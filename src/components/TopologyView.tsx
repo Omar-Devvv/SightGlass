@@ -11,12 +11,10 @@ interface GraphNode {
   process: ProcessEntry;
   x: number;
   y: number;
-  tier: number;
   radius: number;
 }
 
 function formatGraphLabel(name: string): string {
-  // Keep role suffixes like "(Renderer)", "(GPU)", "(Network)" readable
   const compact = name.replace(/^Google Chrome Helper\s*/, 'Chrome ');
   if (compact.length <= 24) return compact;
   return `${compact.slice(0, 23)}…`;
@@ -34,15 +32,20 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
       ipcPidSet.add(ch.targetPid);
     }
 
-    // Select up to 28 most significant processes (by IPC involvement, CPU, and memory)
     const candidates = snapshot.processes.filter((p) =>
       filterIpcOnly ? ipcPidSet.has(p.pid) : true,
     );
 
     const ranked = [...candidates]
       .sort((a, b) => {
-        const aScore = (ipcPidSet.has(a.pid) ? 40 : 0) + a.cpuPct * 2 + a.memoryBytes / (256 * 1024 * 1024);
-        const bScore = (ipcPidSet.has(b.pid) ? 40 : 0) + b.cpuPct * 2 + b.memoryBytes / (256 * 1024 * 1024);
+        const aScore =
+          (ipcPidSet.has(a.pid) ? 40 : 0) +
+          a.cpuPct * 2 +
+          a.memoryBytes / (256 * 1024 * 1024);
+        const bScore =
+          (ipcPidSet.has(b.pid) ? 40 : 0) +
+          b.cpuPct * 2 +
+          b.memoryBytes / (256 * 1024 * 1024);
         return bScore - aScore;
       })
       .slice(0, 26);
@@ -50,19 +53,14 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
     const included = new Map<number, ProcessEntry>();
     for (const p of ranked) included.set(p.pid, p);
 
-    // Ensure direct parents of selected nodes are included so parent-child edges render cleanly
     for (const p of ranked) {
       if (p.ppid && !included.has(p.ppid)) {
         const parent = snapshot.processes.find((x) => x.pid === p.ppid);
-        if (parent && included.size < 30) {
-          included.set(parent.pid, parent);
-        }
+        if (parent && included.size < 30) included.set(parent.pid, parent);
       }
     }
 
     const allNodes = Array.from(included.values());
-
-    // Compute tree depth tier (0 = root/launchd, 1 = primary app/service, 2 = helper/worker, 3 = sub-worker)
     const depthOf = (p: ProcessEntry, guard = 0): number => {
       if (guard > 4 || p.ppid === null || !included.has(p.ppid) || p.ppid === p.pid) {
         return 0;
@@ -78,12 +76,12 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
       tiers.set(tier, list);
     }
 
-    const W = 1120;
-    const H = 520;
+    const W = 1240;
+    const H = 600;
     const tierKeys = Array.from(tiers.keys()).sort((a, b) => a - b);
     const colCount = Math.max(1, tierKeys.length);
     const xPadLeft = 72;
-    const xPadRight = 196;
+    const xPadRight = 210;
     const colGap = colCount > 1 ? (W - xPadLeft - xPadRight) / (colCount - 1) : 0;
 
     const positioned = new Map<number, GraphNode>();
@@ -94,13 +92,13 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
         if (pa !== pb) return pa - pb;
         return b.cpuPct - a.cpuPct;
       });
-      const yPad = 52;
+      const yPad = 60;
       const stepY = list.length > 1 ? (H - yPad * 2) / (list.length - 1) : 0;
       list.forEach((proc, rowIdx) => {
         const x = colCount === 1 ? W / 2 : xPadLeft + colIdx * colGap;
         const y = list.length === 1 ? H / 2 : yPad + rowIdx * stepY;
-        const radius = Math.min(18, Math.max(7, 7 + Math.sqrt(proc.cpuPct) * 0.9));
-        positioned.set(proc.pid, { process: proc, x, y, tier, radius });
+        const radius = Math.min(14, Math.max(6, 6 + Math.sqrt(proc.cpuPct) * 0.7));
+        positioned.set(proc.pid, { process: proc, x, y, radius });
       });
     });
 
@@ -116,9 +114,7 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
     for (const ch of snapshot.ipcChannels) {
       const from = positioned.get(ch.sourcePid);
       const to = positioned.get(ch.targetPid);
-      if (from && to) {
-        ipcEdges.push({ from, to, channel: ch });
-      }
+      if (from && to) ipcEdges.push({ from, to, channel: ch });
     }
 
     return {
@@ -148,20 +144,20 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
   }, [activePid, layout]);
 
   return (
-    <section className="card" aria-label="Process relationship topology">
-      <div className="card-header">
-        <div>
-          <h2 className="card-title">Process relationships and IPC topology</h2>
-          <p className="card-subtitle">
-            Solid links show parent-child lineage; dashed teal arcs show live sockets and pipes
-          </p>
+    <div className="graph-workspace">
+      <div className="sub-toolbar">
+        <div className="pane-bar-group">
+          <span className="pane-bar-title">Process & IPC schematic</span>
+          <span className="pane-bar-meta">
+            Solid = parent lineage, dashed teal = live socket/pipe
+          </span>
         </div>
 
-        <div className="filter-group">
-          <div className="segmented" role="group" aria-label="Graph scope">
+        <div className="inline-actions">
+          <div className="cadence-strip" role="group" aria-label="Graph scope">
             <button
               type="button"
-              className="seg-btn"
+              className="cadence-btn"
               aria-pressed={!filterIpcOnly}
               onClick={() => setFilterIpcOnly(false)}
             >
@@ -169,7 +165,7 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
             </button>
             <button
               type="button"
-              className="seg-btn"
+              className="cadence-btn"
               aria-pressed={filterIpcOnly}
               onClick={() => setFilterIpcOnly(true)}
             >
@@ -179,7 +175,7 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
           {activeNode && (
             <button
               type="button"
-              className="btn"
+              className="tool-btn"
               onClick={() => onInspectPid(activeNode.process.pid)}
             >
               Inspect {activeNode.process.name}
@@ -188,39 +184,44 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
         </div>
       </div>
 
-      <div className="topology-frame">
+      <div className="graph-stage">
         <svg
-          className="topology-svg"
-          viewBox="0 0 1120 520"
+          className="graph-svg"
+          viewBox="0 0 1240 600"
           role="img"
-          aria-label="Interactive process hierarchy and IPC communication graph"
+          aria-label="Interactive process hierarchy and IPC schematic"
         >
-          {/* Tier reference lines */}
-          {[72, 356, 640, 924].map((x, idx) => (
+          <defs>
+            <pattern id="sg-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="0.8" fill="var(--rule)" />
+            </pattern>
+          </defs>
+          <rect x="0" y="0" width="1240" height="600" fill="url(#sg-grid)" />
+
+          {[72, 391, 710, 1030].map((x, idx) => (
             <g key={x}>
               <line
                 x1={x}
                 x2={x}
-                y1={24}
-                y2={496}
-                stroke="var(--hairline)"
+                y1={28}
+                y2={580}
+                stroke="var(--rule)"
                 strokeWidth={1}
-                strokeDasharray="2 6"
+                strokeDasharray="2 5"
               />
               <text
                 x={x}
                 y={18}
                 textAnchor="middle"
-                fill="var(--ink-muted)"
+                fill="var(--ink-3)"
                 fontFamily="var(--font-mono)"
-                fontSize="11"
+                fontSize="10.5"
               >
                 {['Root', 'Services & apps', 'Helpers & workers', 'Sub-processes'][idx]}
               </text>
             </g>
           ))}
 
-          {/* Parent -> Child solid bezier links */}
           {layout.parentEdges.map(({ from, to }) => {
             const dim =
               activePid !== null &&
@@ -233,21 +234,20 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
                 key={`p-${from.process.pid}-${to.process.pid}`}
                 d={d}
                 fill="none"
-                stroke="var(--hairline-strong)"
-                strokeWidth={dim ? 1 : 1.5}
-                strokeOpacity={dim ? 0.25 : 0.9}
+                stroke="var(--rule-strong)"
+                strokeWidth={dim ? 1 : 1.4}
+                strokeOpacity={dim ? 0.35 : 0.9}
               />
             );
           })}
 
-          {/* Live IPC dashed Borosilicate Teal arcs */}
           {layout.ipcEdges.map(({ from, to, channel }) => {
-            const isHighlighted =
+            const highlighted =
               activePid !== null &&
               (from.process.pid === activePid || to.process.pid === activePid);
-            const dim = activePid !== null && !isHighlighted;
+            const dim = activePid !== null && !highlighted;
             const cx = (from.x + to.x) / 2;
-            const cy = Math.min(from.y, to.y) - 34;
+            const cy = Math.min(from.y, to.y) - 36;
             const d = `M ${from.x} ${from.y} Q ${cx} ${cy} ${to.x} ${to.y}`;
             return (
               <path
@@ -255,14 +255,13 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
                 d={d}
                 fill="none"
                 stroke="var(--accent)"
-                strokeWidth={isHighlighted ? 2.2 : 1.4}
+                strokeWidth={highlighted ? 2.2 : 1.35}
                 strokeDasharray="5 4"
-                strokeOpacity={dim ? 0.15 : 0.85}
+                strokeOpacity={dim ? 0.2 : 0.9}
               />
             );
           })}
 
-          {/* Process Nodes */}
           {layout.nodes.map((node) => {
             const p = node.process;
             const isSelected = activePid === p.pid;
@@ -272,14 +271,14 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
                 ? 'var(--sig-crit)'
                 : p.cpuPct >= 25
                   ? 'var(--accent)'
-                  : 'var(--surface-raised)';
+                  : 'var(--bg-pane)';
             const stroke = isSelected
-              ? 'var(--ink-primary)'
+              ? 'var(--ink-1)'
               : p.anomalyScore >= 45
                 ? 'var(--sig-crit)'
                 : p.cpuPct >= 25
                   ? 'var(--accent)'
-                  : 'var(--ink-muted)';
+                  : 'var(--ink-2)';
             const label = formatGraphLabel(p.name);
             const meta = `${formatPercent(p.cpuPct)} / ${formatBytes(p.memoryBytes)}`;
             const boxW = Math.max(label.length * 6.8, meta.length * 6.2) + 12;
@@ -299,31 +298,32 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
                   r={node.radius}
                   fill={fill}
                   stroke={stroke}
-                  strokeWidth={isSelected ? 2.5 : 1.5}
+                  strokeWidth={isSelected ? 2.2 : 1.5}
                 />
                 <rect
-                  x={node.radius + 4}
-                  y={-11}
+                  x={node.radius + 5}
+                  y={-12}
                   width={boxW}
-                  height={31}
-                  rx={4}
-                  fill="var(--surface-rail)"
-                  fillOpacity={0.88}
+                  height={30}
+                  rx={3}
+                  fill="var(--bg-pane)"
+                  fillOpacity={0.92}
+                  stroke={isSelected ? 'var(--rule-strong)' : 'none'}
                 />
                 <text
-                  x={node.radius + 9}
-                  y={3}
-                  fill="var(--ink-primary)"
+                  x={node.radius + 10}
+                  y={1}
+                  fill="var(--ink-1)"
                   fontFamily="var(--font-sans)"
                   fontSize="12"
-                  fontWeight={isSelected ? 500 : 400}
+                  fontWeight={isSelected ? 600 : 500}
                 >
                   {label}
                 </text>
                 <text
-                  x={node.radius + 9}
-                  y={16}
-                  fill="var(--ink-muted)"
+                  x={node.radius + 10}
+                  y={14}
+                  fill="var(--ink-3)"
                   fontFamily="var(--font-mono)"
                   fontSize="10"
                 >
@@ -335,14 +335,14 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
         </svg>
       </div>
 
-      <div className="chart-readout">
+      <div className="chart-footer-bar">
         {activeNode ? (
-          <div className="readout-group mono">
+          <div className="chart-footer-vals">
             <span>
               {activeNode.process.name} (PID {activeNode.process.pid})
             </span>
             <span>CPU {formatPercent(activeNode.process.cpuPct)}</span>
-            <span>RAM {formatBytes(activeNode.process.memoryBytes)}</span>
+            <span>MEM {formatBytes(activeNode.process.memoryBytes)}</span>
             <span>
               {layout.ipcEdges
                 .filter(
@@ -352,16 +352,17 @@ export function TopologyView({ snapshot, onInspectPid }: TopologyViewProps) {
                 )
                 .map((e) => formatChannelType(e.channel.channelType))
                 .slice(0, 2)
-                .join(', ') || 'Parent-child tree only'}
+                .join(', ') || 'Parent-child link'}
             </span>
           </div>
         ) : (
-          <span>Hover a node to trace its parent, children, and IPC peers. Double-click to inspect</span>
+          <span>Hover a node to trace lineage and IPC peers; double-click to inspect</span>
         )}
-        <span className="mono">
-          {layout.nodes.length} nodes, {layout.parentEdges.length} tree links, {layout.ipcEdges.length} IPC arcs
+        <span>
+          {layout.nodes.length} nodes, {layout.parentEdges.length} links, {layout.ipcEdges.length}{' '}
+          IPC arcs
         </span>
       </div>
-    </section>
+    </div>
   );
 }

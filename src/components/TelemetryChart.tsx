@@ -6,42 +6,26 @@ interface TelemetryChartProps {
   points: TimelinePoint[];
   anomalies?: AnomalyEvent[];
   title: string;
-  subtitle?: string;
   onSelectAnomaly?: (anomaly: AnomalyEvent) => void;
 }
 
-const CHART_W = 860;
-const CHART_H = 264;
-const PAD_L = 44;
-const PAD_R = 16;
-const PAD_T = 16;
-const PAD_B = 28;
-const PLOT_W = CHART_W - PAD_L - PAD_R;
-const PLOT_H = CHART_H - PAD_T - PAD_B;
+const W = 900;
+const H = 200;
+const PAD_L = 10;
+const PAD_R = 42;
+const PAD_T = 12;
+const PAD_B = 22;
+const PW = W - PAD_L - PAD_R;
+const PH = H - PAD_T - PAD_B;
 
-function buildSmoothPath(coords: Array<[number, number]>): string {
-  if (coords.length === 0) return '';
-  if (coords.length === 1) {
-    const first = coords[0]!;
-    return `M ${first[0].toFixed(1)} ${first[1].toFixed(1)}`;
-  }
-  const parts: string[] = [`M ${coords[0]![0].toFixed(1)} ${coords[0]![1].toFixed(1)}`];
-  for (let i = 1; i < coords.length; i++) {
-    const prev = coords[i - 1]!;
-    const curr = coords[i]!;
-    const midX = (prev[0] + curr[0]) / 2;
-    parts.push(
-      `C ${midX.toFixed(1)} ${prev[1].toFixed(1)}, ${midX.toFixed(1)} ${curr[1].toFixed(1)}, ${curr[0].toFixed(1)} ${curr[1].toFixed(1)}`,
-    );
-  }
-  return parts.join(' ');
+function buildPolyline(coords: Array<[number, number]>): string {
+  return coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 }
 
 export function TelemetryChart({
   points,
   anomalies = [],
   title,
-  subtitle,
   onSelectAnomaly,
 }: TelemetryChartProps) {
   const [showCpu, setShowCpu] = useState(true);
@@ -53,49 +37,29 @@ export function TelemetryChart({
   const computed = useMemo(() => {
     if (points.length === 0) {
       return {
-        cpuPath: '',
-        cpuArea: '',
-        memPath: '',
-        diskPath: '',
-        netPath: '',
-        maxDiskBps: 1024 * 1024,
-        maxNetBps: 1024 * 1024,
+        cpuLine: '',
+        memLine: '',
+        diskLine: '',
+        netLine: '',
         markers: [] as Array<{ x: number; anomaly: AnomalyEvent }>,
       };
     }
 
-    const maxDiskBps = Math.max(
-      25 * 1024 * 1024,
-      ...points.map((p) => p.diskBps),
+    const maxDisk = Math.max(25 * 1024 * 1024, ...points.map((p) => p.diskBps));
+    const maxNet = Math.max(10 * 1024 * 1024, ...points.map((p) => p.netBps));
+    const xAt = (i: number) =>
+      points.length === 1 ? PAD_L + PW : PAD_L + (i / (points.length - 1)) * PW;
+    const yAt = (pct: number) =>
+      PAD_T + PH - (Math.min(100, Math.max(0, pct)) / 100) * PH;
+
+    const cpuLine = buildPolyline(points.map((p, i) => [xAt(i), yAt(p.cpuPct)]));
+    const memLine = buildPolyline(points.map((p, i) => [xAt(i), yAt(p.memoryPct)]));
+    const diskLine = buildPolyline(
+      points.map((p, i) => [xAt(i), yAt((p.diskBps / maxDisk) * 100)]),
     );
-    const maxNetBps = Math.max(
-      10 * 1024 * 1024,
-      ...points.map((p) => p.netBps),
+    const netLine = buildPolyline(
+      points.map((p, i) => [xAt(i), yAt((p.netBps / maxNet) * 100)]),
     );
-
-    const xAt = (idx: number) =>
-      points.length === 1
-        ? PAD_L + PLOT_W
-        : PAD_L + (idx / (points.length - 1)) * PLOT_W;
-    const yPct = (pct: number) =>
-      PAD_T + PLOT_H - (Math.min(100, Math.max(0, pct)) / 100) * PLOT_H;
-
-    const cpuCoords: Array<[number, number]> = points.map((p, i) => [xAt(i), yPct(p.cpuPct)]);
-    const memCoords: Array<[number, number]> = points.map((p, i) => [xAt(i), yPct(p.memoryPct)]);
-    const diskCoords: Array<[number, number]> = points.map((p, i) => [
-      xAt(i),
-      yPct((p.diskBps / maxDiskBps) * 100),
-    ]);
-    const netCoords: Array<[number, number]> = points.map((p, i) => [
-      xAt(i),
-      yPct((p.netBps / maxNetBps) * 100),
-    ]);
-
-    const cpuPath = buildSmoothPath(cpuCoords);
-    const firstX = cpuCoords[0]![0].toFixed(1);
-    const lastX = cpuCoords[cpuCoords.length - 1]![0].toFixed(1);
-    const baseY = (PAD_T + PLOT_H).toFixed(1);
-    const cpuArea = `${cpuPath} L ${lastX} ${baseY} L ${firstX} ${baseY} Z`;
 
     const minTs = points[0]!.timestampMs;
     const maxTs = points[points.length - 1]!.timestampMs;
@@ -105,132 +69,121 @@ export function TelemetryChart({
       .filter((a) => a.timestampMs >= minTs && a.timestampMs <= maxTs)
       .slice(0, 12)
       .map((anomaly) => ({
-        x: PAD_L + ((anomaly.timestampMs - minTs) / span) * PLOT_W,
+        x: PAD_L + ((anomaly.timestampMs - minTs) / span) * PW,
         anomaly,
       }));
 
-    return {
-      cpuPath,
-      cpuArea,
-      memPath: buildSmoothPath(memCoords),
-      diskPath: buildSmoothPath(diskCoords),
-      netPath: buildSmoothPath(netCoords),
-      maxDiskBps,
-      maxNetBps,
-      markers,
-    };
+    return { cpuLine, memLine, diskLine, netLine, markers };
   }, [points, anomalies]);
 
-  const activePoint =
+  const active =
     hoverIdx !== null && points[hoverIdx]
       ? points[hoverIdx]!
       : points[points.length - 1] ?? null;
 
   const hoverX =
     hoverIdx !== null && points.length > 1
-      ? PAD_L + (hoverIdx / (points.length - 1)) * PLOT_W
+      ? PAD_L + (hoverIdx / (points.length - 1)) * PW
       : null;
 
-  const handlePointerMove = (e: React.MouseEvent<SVGSVGElement>) => {
+  const handleMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (points.length === 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const relX = ((e.clientX - rect.left) / rect.width) * CHART_W - PAD_L;
-    const ratio = Math.min(1, Math.max(0, relX / PLOT_W));
-    const idx = Math.round(ratio * (points.length - 1));
-    setHoverIdx(idx);
+    const rel = ((e.clientX - rect.left) / rect.width) * W - PAD_L;
+    const ratio = Math.min(1, Math.max(0, rel / PW));
+    setHoverIdx(Math.round(ratio * (points.length - 1)));
   };
 
   const yTicks = [0, 25, 50, 75, 100];
-  const xTickIndices =
+  const xIndices =
     points.length > 4
-      ? [0, Math.floor(points.length * 0.25), Math.floor(points.length * 0.5), Math.floor(points.length * 0.75), points.length - 1]
+      ? [
+          0,
+          Math.floor(points.length * 0.25),
+          Math.floor(points.length * 0.5),
+          Math.floor(points.length * 0.75),
+          points.length - 1,
+        ]
       : points.map((_, i) => i);
 
   return (
-    <section className="card" aria-label={title}>
-      <div className="card-header">
-        <div>
-          <h2 className="card-title">{title}</h2>
-          {subtitle && <p className="card-subtitle">{subtitle}</p>}
+    <>
+      <div className="pane-bar">
+        <div className="pane-bar-group">
+          <span className="pane-bar-title">{title}</span>
+          <span className="pane-bar-meta">{points.length} samples</span>
         </div>
-        <div className="chart-toolbar">
+
+        <div className="trace-toggles" role="group" aria-label="Visible traces">
           <button
             type="button"
-            className="legend-toggle"
+            className="trace-btn"
             aria-pressed={showCpu}
             onClick={() => setShowCpu((v) => !v)}
           >
-            <span className="legend-swatch swatch-cpu" />
+            <span className="swatch swatch-cpu" />
             <span>CPU</span>
           </button>
           <button
             type="button"
-            className="legend-toggle"
+            className="trace-btn"
             aria-pressed={showMem}
             onClick={() => setShowMem((v) => !v)}
           >
-            <span className="legend-swatch swatch-mem" />
+            <span className="swatch swatch-mem" />
             <span>Memory</span>
           </button>
           <button
             type="button"
-            className="legend-toggle"
+            className="trace-btn"
             aria-pressed={showDisk}
             onClick={() => setShowDisk((v) => !v)}
           >
-            <span className="legend-swatch swatch-disk" />
-            <span>Disk I/O</span>
+            <span className="swatch swatch-disk" />
+            <span>Disk</span>
           </button>
           <button
             type="button"
-            className="legend-toggle"
+            className="trace-btn"
             aria-pressed={showNet}
             onClick={() => setShowNet((v) => !v)}
           >
-            <span className="legend-swatch swatch-net" />
-            <span>Network</span>
+            <span className="swatch swatch-net" />
+            <span>Net</span>
           </button>
         </div>
       </div>
 
-      <div className="chart-frame">
+      <div className="chart-canvas-wrap">
         <svg
           className="chart-svg"
-          viewBox={`0 0 ${CHART_W} ${CHART_H}`}
+          viewBox={`0 0 ${W} ${H}`}
           preserveAspectRatio="none"
-          onMouseMove={handlePointerMove}
+          onMouseMove={handleMove}
           onMouseLeave={() => setHoverIdx(null)}
           role="img"
-          aria-label="System performance telemetry chart"
+          aria-label="System performance oscilloscope trace"
         >
-          {/* Calibrated horizontal gridlines & graduation ticks */}
+          {/* Horizontal calibrated grid + right-aligned instrument axis */}
           {yTicks.map((tick) => {
-            const y = PAD_T + PLOT_H - (tick / 100) * PLOT_H;
+            const y = PAD_T + PH - (tick / 100) * PH;
             return (
               <g key={tick}>
                 <line
                   x1={PAD_L}
-                  x2={CHART_W - PAD_R}
+                  x2={PAD_L + PW}
                   y1={y}
                   y2={y}
-                  stroke="var(--hairline)"
-                  strokeWidth={1}
-                />
-                <line
-                  x1={PAD_L - 5}
-                  x2={PAD_L}
-                  y1={y}
-                  y2={y}
-                  stroke="var(--hairline-strong)"
+                  stroke="var(--rule)"
                   strokeWidth={1}
                 />
                 <text
-                  x={PAD_L - 9}
-                  y={y + 4}
-                  textAnchor="end"
-                  fill="var(--ink-muted)"
+                  x={PAD_L + PW + 6}
+                  y={y + 3.5}
+                  textAnchor="start"
+                  fill="var(--ink-3)"
                   fontFamily="var(--font-mono)"
-                  fontSize="11"
+                  fontSize="10"
                 >
                   {tick}%
                 </text>
@@ -238,31 +191,30 @@ export function TelemetryChart({
             );
           })}
 
-          {/* Time axis ticks */}
-          {xTickIndices.map((idx, i) => {
+          {/* Vertical time gridlines */}
+          {xIndices.map((idx, i) => {
             const pt = points[idx];
             if (!pt) return null;
             const x =
-              points.length === 1
-                ? PAD_L + PLOT_W
-                : PAD_L + (idx / (points.length - 1)) * PLOT_W;
+              points.length === 1 ? PAD_L + PW : PAD_L + (idx / (points.length - 1)) * PW;
             return (
               <g key={`${idx}-${i}`}>
                 <line
                   x1={x}
                   x2={x}
-                  y1={PAD_T + PLOT_H}
-                  y2={PAD_T + PLOT_H + 4}
-                  stroke="var(--hairline-strong)"
+                  y1={PAD_T}
+                  y2={PAD_T + PH}
+                  stroke="var(--rule)"
                   strokeWidth={1}
+                  strokeDasharray="2 4"
                 />
                 <text
                   x={x}
-                  y={CHART_H - 6}
-                  textAnchor={i === 0 ? 'start' : i === xTickIndices.length - 1 ? 'end' : 'middle'}
-                  fill="var(--ink-muted)"
+                  y={H - 5}
+                  textAnchor={i === 0 ? 'start' : i === xIndices.length - 1 ? 'end' : 'middle'}
+                  fill="var(--ink-3)"
                   fontFamily="var(--font-mono)"
-                  fontSize="11"
+                  fontSize="10"
                 >
                   {formatClock(pt.timestampMs)}
                 </text>
@@ -270,104 +222,97 @@ export function TelemetryChart({
             );
           })}
 
-          {/* Secondary series first */}
-          {showNet && computed.netPath && (
-            <path
-              d={computed.netPath}
+          {/* Crisp oscilloscope trace polylines (zero glowing fills) */}
+          {showNet && computed.netLine && (
+            <polyline
+              points={computed.netLine}
               fill="none"
-              stroke="var(--series-net)"
-              strokeWidth={1.5}
+              stroke="var(--trace-net)"
+              strokeWidth={1.25}
               strokeDasharray="4 3"
             />
           )}
-
-          {showDisk && computed.diskPath && (
-            <path
-              d={computed.diskPath}
+          {showDisk && computed.diskLine && (
+            <polyline
+              points={computed.diskLine}
               fill="none"
-              stroke="var(--series-disk)"
+              stroke="var(--trace-disk)"
+              strokeWidth={1.35}
+            />
+          )}
+          {showMem && computed.memLine && (
+            <polyline
+              points={computed.memLine}
+              fill="none"
+              stroke="var(--trace-mem)"
               strokeWidth={1.5}
             />
           )}
-
-          {showMem && computed.memPath && (
-            <path
-              d={computed.memPath}
+          {showCpu && computed.cpuLine && (
+            <polyline
+              points={computed.cpuLine}
               fill="none"
-              stroke="var(--series-mem)"
+              stroke="var(--trace-cpu)"
               strokeWidth={1.75}
-            />
-          )}
-
-          {/* Lead trace: CPU in Borosilicate Teal */}
-          {showCpu && computed.cpuArea && (
-            <path d={computed.cpuArea} fill="var(--accent)" fillOpacity={0.08} />
-          )}
-          {showCpu && computed.cpuPath && (
-            <path
-              d={computed.cpuPath}
-              fill="none"
-              stroke="var(--accent)"
-              strokeWidth={2}
               strokeLinejoin="round"
             />
           )}
 
-          {/* Anomaly datum markers */}
+          {/* Anomaly flags */}
           {computed.markers.map(({ x, anomaly }) => (
             <g
               key={anomaly.id}
-              onClick={() => onSelectAnomaly?.(anomaly)}
               className="anomaly-marker"
+              onClick={() => onSelectAnomaly?.(anomaly)}
             >
               <line
                 x1={x}
                 x2={x}
                 y1={PAD_T}
-                y2={PAD_T + PLOT_H}
+                y2={PAD_T + PH}
                 stroke={anomaly.severity === 'critical' ? 'var(--sig-crit)' : 'var(--sig-warn)'}
                 strokeWidth={1}
-                strokeDasharray="2 3"
-                strokeOpacity={0.6}
+                strokeDasharray="2 2"
               />
-              <circle
-                cx={x}
-                cy={PAD_T + 5}
-                r={3.5}
+              <rect
+                x={x - 3}
+                y={PAD_T - 2}
+                width={6}
+                height={6}
                 fill={anomaly.severity === 'critical' ? 'var(--sig-crit)' : 'var(--sig-warn)'}
               />
             </g>
           ))}
 
-          {/* Interactive crosshair scrubber */}
-          {hoverX !== null && activePoint && (
+          {/* Interactive vertical scrub crosshair */}
+          {hoverX !== null && active && (
             <g>
               <line
                 x1={hoverX}
                 x2={hoverX}
                 y1={PAD_T}
-                y2={PAD_T + PLOT_H}
-                stroke="var(--ink-secondary)"
+                y2={PAD_T + PH}
+                stroke="var(--ink-2)"
                 strokeWidth={1}
               />
               {showCpu && (
                 <circle
                   cx={hoverX}
-                  cy={PAD_T + PLOT_H - (Math.min(100, activePoint.cpuPct) / 100) * PLOT_H}
-                  r={4}
-                  fill="var(--accent)"
-                  stroke="var(--surface-card)"
-                  strokeWidth={2}
+                  cy={PAD_T + PH - (Math.min(100, active.cpuPct) / 100) * PH}
+                  r={3.5}
+                  fill="var(--trace-cpu)"
+                  stroke="var(--bg-pane)"
+                  strokeWidth={1.5}
                 />
               )}
               {showMem && (
                 <circle
                   cx={hoverX}
-                  cy={PAD_T + PLOT_H - (Math.min(100, activePoint.memoryPct) / 100) * PLOT_H}
-                  r={3.5}
-                  fill="var(--series-mem)"
-                  stroke="var(--surface-card)"
-                  strokeWidth={2}
+                  cy={PAD_T + PH - (Math.min(100, active.memoryPct) / 100) * PH}
+                  r={3}
+                  fill="var(--trace-mem)"
+                  stroke="var(--bg-pane)"
+                  strokeWidth={1.5}
                 />
               )}
             </g>
@@ -375,20 +320,20 @@ export function TelemetryChart({
         </svg>
       </div>
 
-      {activePoint && (
-        <div className="chart-readout">
-          <div className="readout-group mono">
-            <span>{formatClock(activePoint.timestampMs)}</span>
-            <span>CPU {formatPercent(activePoint.cpuPct)}</span>
-            <span>Memory {formatPercent(activePoint.memoryPct)}</span>
-            <span>Disk {formatRate(activePoint.diskBps)}</span>
-            <span>Net {formatRate(activePoint.netBps)}</span>
+      {active && (
+        <div className="chart-footer-bar">
+          <div className="chart-footer-vals">
+            <span>{formatClock(active.timestampMs)}</span>
+            <span>CPU {formatPercent(active.cpuPct)}</span>
+            <span>MEM {formatPercent(active.memoryPct)}</span>
+            <span>DISK {formatRate(active.diskBps)}</span>
+            <span>NET {formatRate(active.netBps)}</span>
           </div>
-          <div className="mono readout-top">
-            Top: {activePoint.topAppName} ({formatPercent(activePoint.topAppCpuPct)})
-          </div>
+          <span>
+            Lead: {active.topAppName} ({formatPercent(active.topAppCpuPct)})
+          </span>
         </div>
       )}
-    </section>
+    </>
   );
 }

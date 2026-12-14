@@ -10,8 +10,9 @@ import {
   terminateProcessByPid,
   updateSamplingInterval,
 } from './lib/tauriBridge';
-import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import { HardwareStrip } from './components/HardwareStrip';
+import { StatusBar } from './components/StatusBar';
 import { OverviewView } from './components/OverviewView';
 import { ProcessesView } from './components/ProcessesView';
 import { TopologyView } from './components/TopologyView';
@@ -52,7 +53,7 @@ export function App() {
   const [selectedPid, setSelectedPid] = useState<number | null>(null);
   const [samplingIntervalMs, setSamplingIntervalMs] = useState<number>(1000);
   const [paused, setPaused] = useState<boolean>(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light'>('light');
   const [toast, setToast] = useState<string | null>(null);
   const [timelineTick, setTimelineTick] = useState<number>(0);
 
@@ -63,15 +64,13 @@ export function App() {
     setToast(message);
     window.setTimeout(() => {
       setToast((current) => (current === message ? null : current));
-    }, 3400);
+    }, 3200);
   }, []);
 
-  // Apply theme attribute to document root
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
-  // Global keyboard shortcuts 1-6 for view switching
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -89,7 +88,6 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Initial snapshot load & live telemetry subscription
   useEffect(() => {
     let active = true;
     let unlisten: (() => void) | null = null;
@@ -202,92 +200,77 @@ export function App() {
   };
 
   if (!snapshot) {
-    return (
-      <div className="empty-state">
-        Connecting to Sightglass telemetry engine
-      </div>
-    );
+    return <div className="empty-row">Connecting to Sightglass telemetry engine</div>;
   }
 
   const unackAnomalies = snapshot.anomalies.filter((a) => !a.acknowledged).length;
 
   return (
-    <div className="app-shell">
-      <Sidebar
-        active={section}
+    <div className="window-frame">
+      <TopBar
+        section={section}
         onSelect={setSection}
         processCount={snapshot.processes.length}
         ipcCount={snapshot.ipcChannels.length}
         unackAnomalies={unackAnomalies}
+        samplingIntervalMs={samplingIntervalMs}
+        paused={paused}
+        theme={theme}
+        onIntervalChange={handleIntervalChange}
+        onTogglePause={() => setPaused((v) => !v)}
+        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        onExport={handleExport}
+      />
+
+      <HardwareStrip snapshot={snapshot} />
+
+      <main className="workbench">
+        {section === 'overview' && (
+          <OverviewView
+            snapshot={snapshot}
+            liveHistory={liveHistory}
+            onInspectPid={handleInspectPid}
+            onNavigate={setSection}
+          />
+        )}
+        {section === 'processes' && (
+          <ProcessesView
+            snapshot={snapshot}
+            selectedPid={selectedPid}
+            onSelectPid={setSelectedPid}
+            onTerminatePid={handleTerminatePid}
+          />
+        )}
+        {section === 'topology' && (
+          <TopologyView snapshot={snapshot} onInspectPid={handleInspectPid} />
+        )}
+        {section === 'channels' && (
+          <ChannelsView channels={snapshot.ipcChannels} onInspectPid={handleInspectPid} />
+        )}
+        {section === 'timeline' && (
+          <TimelineView onInspectPid={handleInspectPid} refreshTrigger={timelineTick} />
+        )}
+        {section === 'anomalies' && (
+          <AnomaliesView
+            anomalies={snapshot.anomalies}
+            nowMs={snapshot.timestampMs}
+            onAcknowledge={handleAcknowledge}
+            onInspectPid={handleInspectPid}
+          />
+        )}
+      </main>
+
+      <StatusBar
         host={snapshot.host}
+        processCount={snapshot.processes.length}
+        ipcCount={snapshot.ipcChannels.length}
+        lastUpdatedMs={snapshot.timestampMs}
         paused={paused}
         runtimeSource={runtimeSource}
       />
 
-      <div className="main-column">
-        <TopBar
-          section={section}
-          lastUpdatedMs={snapshot.timestampMs}
-          samplingIntervalMs={samplingIntervalMs}
-          paused={paused}
-          theme={theme}
-          runtimeSource={runtimeSource}
-          onIntervalChange={handleIntervalChange}
-          onTogglePause={() => setPaused((v) => !v)}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-          onExport={handleExport}
-        />
-
-        <main className="content-scroll">
-          <div className="content-container" key={section}>
-            {section === 'overview' && (
-              <OverviewView
-                snapshot={snapshot}
-                liveHistory={liveHistory}
-                onInspectPid={handleInspectPid}
-                onNavigate={setSection}
-              />
-            )}
-            {section === 'processes' && (
-              <ProcessesView
-                snapshot={snapshot}
-                selectedPid={selectedPid}
-                onSelectPid={setSelectedPid}
-                onTerminatePid={handleTerminatePid}
-              />
-            )}
-            {section === 'topology' && (
-              <TopologyView
-                snapshot={snapshot}
-                onInspectPid={handleInspectPid}
-              />
-            )}
-            {section === 'channels' && (
-              <ChannelsView
-                channels={snapshot.ipcChannels}
-                onInspectPid={handleInspectPid}
-              />
-            )}
-            {section === 'timeline' && (
-              <TimelineView
-                onInspectPid={handleInspectPid}
-                refreshTrigger={timelineTick}
-              />
-            )}
-            {section === 'anomalies' && (
-              <AnomaliesView
-                anomalies={snapshot.anomalies}
-                nowMs={snapshot.timestampMs}
-                onAcknowledge={handleAcknowledge}
-                onInspectPid={handleInspectPid}
-              />
-            )}
-          </div>
-        </main>
-      </div>
-
       {toast && (
-        <div className="toast-bar" role="status" aria-live="polite">
+        <div className="toast-notice" role="status" aria-live="polite">
           {toast}
         </div>
       )}

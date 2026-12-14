@@ -40,7 +40,6 @@ export function ProcessesView({
   const [confirmKillPid, setConfirmKillPid] = useState<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // Keyboard shortcut '/' focuses search
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
@@ -54,7 +53,6 @@ export function ProcessesView({
     return () => window.removeEventListener('keydown', onKey);
   }, [selectedPid, onSelectPid]);
 
-  // Fetch detailed lineage, IPC channels, and SQLite process history when selected
   useEffect(() => {
     let active = true;
     setConfirmKillPid(null);
@@ -122,12 +120,10 @@ export function ProcessesView({
       return [...filtered].sort(compare).map((process) => ({ process, depth: 0 }));
     }
 
-    // Build parent -> children hierarchy tree cleanly
     const byPid = new Map<number, ProcessEntry>();
     const childrenMap = new Map<number, ProcessEntry[]>();
-    for (const p of filtered) {
-      byPid.set(p.pid, p);
-    }
+    for (const p of filtered) byPid.set(p.pid, p);
+
     const roots: ProcessEntry[] = [];
     for (const p of filtered) {
       if (p.ppid !== null && byPid.has(p.ppid) && p.ppid !== p.pid) {
@@ -149,14 +145,10 @@ export function ProcessesView({
       const kids = childrenMap.get(node.pid);
       if (kids) {
         kids.sort(compare);
-        for (const k of kids) {
-          walk(k, Math.min(depth + 1, 4));
-        }
+        for (const k of kids) walk(k, Math.min(depth + 1, 4));
       }
     };
-    for (const r of roots) {
-      walk(r, 0);
-    }
+    for (const r of roots) walk(r, 0);
     return out;
   }, [filtered, viewMode, sortKey, sortDir]);
 
@@ -172,100 +164,102 @@ export function ProcessesView({
   const renderSortIcon = (key: SortKey) => {
     if (sortKey !== key) return null;
     return sortDir === 'desc' ? (
-      <ArrowDown size={13} strokeWidth={1.5} />
+      <ArrowDown size={12} strokeWidth={1.75} />
     ) : (
-      <ArrowUp size={13} strokeWidth={1.5} />
+      <ArrowUp size={12} strokeWidth={1.75} />
     );
   };
 
   const indentClass = (depth: number) => {
-    if (depth === 1) return 'tree-indent-1';
-    if (depth === 2) return 'tree-indent-2';
-    if (depth === 3) return 'tree-indent-3';
-    if (depth >= 4) return 'tree-indent-4';
+    if (depth === 1) return 'tree-d1';
+    if (depth === 2) return 'tree-d2';
+    if (depth === 3) return 'tree-d3';
+    if (depth >= 4) return 'tree-d4';
     return '';
   };
 
   return (
-    <div className={detail ? 'explorer-split' : 'explorer-split-full'}>
-      <section className="card" aria-label="Process list">
-        <div className="toolbar-row spacing-bottom-16">
-          <div className="search-box">
-            <Search size={15} strokeWidth={1.5} aria-hidden="true" />
+    <>
+      <div className="sub-toolbar">
+        <div className="pane-bar-group">
+          <div className="search-field">
+            <Search size={13} strokeWidth={1.6} aria-hidden="true" />
             <input
               ref={searchRef}
               type="text"
-              className="search-input"
-              placeholder="Search processes or PID"
+              placeholder="Filter processes or PID (/)"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label="Search processes or PID"
+              aria-label="Filter processes or PID"
             />
-            {query ? (
+            {query && (
               <button
                 type="button"
-                className="sort-btn"
+                className="sort-hdr"
                 onClick={() => setQuery('')}
-                aria-label="Clear search"
+                aria-label="Clear filter"
               >
-                <X size={14} strokeWidth={1.5} />
+                <X size={13} strokeWidth={1.6} />
               </button>
-            ) : (
-              <kbd className="keycap">/</kbd>
             )}
           </div>
-
-          <div className="filter-group">
-            <div className="segmented" role="group" aria-label="Filter processes">
-              {(
-                [
-                  ['all', 'All'],
-                  ['apps', 'Apps'],
-                  ['background', 'Background'],
-                  ['anomalous', 'Unusual'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="seg-btn"
-                  aria-pressed={filterMode === id}
-                  onClick={() => setFilterMode(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            <div className="segmented" role="group" aria-label="Hierarchy layout">
-              <button
-                type="button"
-                className="seg-btn"
-                aria-pressed={viewMode === 'flat'}
-                onClick={() => setViewMode('flat')}
-              >
-                Flat
-              </button>
-              <button
-                type="button"
-                className="seg-btn"
-                aria-pressed={viewMode === 'tree'}
-                onClick={() => setViewMode('tree')}
-              >
-                Tree
-              </button>
-            </div>
-          </div>
+          <span className="pane-bar-meta">
+            {rows.length} of {snapshot.processes.length}
+          </span>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
+        <div className="inline-actions">
+          <div className="cadence-strip" role="group" aria-label="Process category">
+            {(
+              [
+                ['all', 'All'],
+                ['apps', 'Apps'],
+                ['background', 'Background'],
+                ['anomalous', 'Unusual'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className="cadence-btn"
+                aria-pressed={filterMode === id}
+                onClick={() => setFilterMode(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="cadence-strip" role="group" aria-label="View structure">
+            <button
+              type="button"
+              className="cadence-btn"
+              aria-pressed={viewMode === 'flat'}
+              onClick={() => setViewMode('flat')}
+            >
+              Flat
+            </button>
+            <button
+              type="button"
+              className="cadence-btn"
+              aria-pressed={viewMode === 'tree'}
+              onClick={() => setViewMode('tree')}
+            >
+              Tree
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className={detail ? 'explorer-body explorer-body-split' : 'explorer-body'}>
+        <div className="explorer-table-col">
+          <table className="dense-table">
             <thead>
               <tr>
                 <th>
                   <button
                     type="button"
-                    className="sort-btn"
+                    className="sort-hdr"
                     data-active={sortKey === 'name'}
                     onClick={() => toggleSort('name')}
                   >
@@ -275,7 +269,7 @@ export function ProcessesView({
                 <th className="num">
                   <button
                     type="button"
-                    className="sort-btn"
+                    className="sort-hdr"
                     data-active={sortKey === 'pid'}
                     onClick={() => toggleSort('pid')}
                   >
@@ -285,7 +279,7 @@ export function ProcessesView({
                 <th className="num">
                   <button
                     type="button"
-                    className="sort-btn"
+                    className="sort-hdr"
                     data-active={sortKey === 'cpuPct'}
                     onClick={() => toggleSort('cpuPct')}
                   >
@@ -295,7 +289,7 @@ export function ProcessesView({
                 <th className="num">
                   <button
                     type="button"
-                    className="sort-btn"
+                    className="sort-hdr"
                     data-active={sortKey === 'memoryBytes'}
                     onClick={() => toggleSort('memoryBytes')}
                   >
@@ -305,7 +299,7 @@ export function ProcessesView({
                 <th className="num">
                   <button
                     type="button"
-                    className="sort-btn"
+                    className="sort-hdr"
                     data-active={sortKey === 'disk'}
                     onClick={() => toggleSort('disk')}
                   >
@@ -316,7 +310,7 @@ export function ProcessesView({
                 <th className="num">
                   <button
                     type="button"
-                    className="sort-btn"
+                    className="sort-hdr"
                     data-active={sortKey === 'anomalyScore'}
                     onClick={() => toggleSort('anomalyScore')}
                   >
@@ -329,11 +323,11 @@ export function ProcessesView({
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={7}>
-                    <div className="empty-state">No processes match the current filter</div>
+                    <div className="empty-row">No processes match this filter</div>
                   </td>
                 </tr>
               ) : (
-                rows.slice(0, 120).map(({ process: p, depth }) => {
+                rows.slice(0, 140).map(({ process: p, depth }) => {
                   const totalDisk = p.diskReadBps + p.diskWriteBps;
                   const links = ipcCounts.get(p.pid) ?? 0;
                   return (
@@ -350,13 +344,13 @@ export function ProcessesView({
                       }}
                     >
                       <td>
-                        <div className={`proc-cell ${indentClass(depth)}`}>
-                          {depth > 0 && <span className="proc-group mono">└</span>}
-                          <span className="proc-name" title={p.name}>
+                        <div className={`name-cell ${indentClass(depth)}`}>
+                          {depth > 0 && <span className="name-secondary mono">└</span>}
+                          <span className="name-primary" title={p.name}>
                             {p.name}
                           </span>
                           {!detail && p.appGroup !== p.name && (
-                            <span className="proc-group">{p.appGroup}</span>
+                            <span className="name-secondary">{p.appGroup}</span>
                           )}
                         </div>
                       </td>
@@ -367,9 +361,9 @@ export function ProcessesView({
                       <td className="num">{links > 0 ? links : '-'}</td>
                       <td className="num">
                         {p.anomalyScore >= 45 ? (
-                          <span className="sev-text-critical">{p.anomalyScore.toFixed(0)}</span>
+                          <span className="sev-crit">{p.anomalyScore.toFixed(0)}</span>
                         ) : p.anomalyScore >= 25 ? (
-                          <span className="sev-text-warning">{p.anomalyScore.toFixed(0)}</span>
+                          <span className="sev-warn">{p.anomalyScore.toFixed(0)}</span>
                         ) : (
                           <span>{p.anomalyScore.toFixed(0)}</span>
                         )}
@@ -381,194 +375,195 @@ export function ProcessesView({
             </tbody>
           </table>
         </div>
-      </section>
 
-      {/* Process Inspector Side Drawer */}
-      {detail && (
-        <aside className="inspector-panel" aria-label="Process inspector">
-          <div className="card-header card-header-flush">
-            <div>
-              <h2 className="card-title">{detail.process.name}</h2>
-              <p className="card-subtitle mono">
-                PID {detail.process.pid} / {detail.process.appGroup}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-icon"
-              onClick={() => onSelectPid(null)}
-              aria-label="Close inspector"
-            >
-              <X size={15} strokeWidth={1.5} />
-            </button>
-          </div>
-
-          <div className="kv-grid">
-            <div className="kv-item">
-              <div className="kv-label">CPU usage</div>
-              <div className="kv-val">{formatPercent(detail.process.cpuPct)}</div>
-            </div>
-            <div className="kv-item">
-              <div className="kv-label">Resident memory</div>
-              <div className="kv-val">{formatBytes(detail.process.memoryBytes)}</div>
-            </div>
-            <div className="kv-item">
-              <div className="kv-label">Disk read / write</div>
-              <div className="kv-val">
-                {formatRate(detail.process.diskReadBps + detail.process.diskWriteBps)}
+        {detail && (
+          <aside className="inspector-col" aria-label="Process inspector">
+            <div className="rail-head">
+              <div className="pane-bar-group">
+                <span className="rail-title">{detail.process.name}</span>
+                <span className="pane-bar-meta">PID {detail.process.pid}</span>
               </div>
-            </div>
-            <div className="kv-item">
-              <div className="kv-label">Uptime</div>
-              <div className="kv-val">{formatDuration(detail.process.runTimeSecs)}</div>
-            </div>
-          </div>
-
-          {/* Per-process CPU trace from SQLite snapshots */}
-          {detail.history.length > 1 && (
-            <div>
-              <div className="kv-label label-gap-6">
-                Recent CPU trajectory
-              </div>
-              <svg width="100%" height="68" viewBox="0 0 320 68" aria-label="Process CPU history">
-                <rect x="0" y="0" width="320" height="68" rx="6" fill="var(--surface-rail)" />
-                <polyline
-                  fill="none"
-                  stroke="var(--accent)"
-                  strokeWidth="1.75"
-                  points={detail.history
-                    .map((s, idx) => {
-                      const maxCpu = Math.max(
-                        20,
-                        ...detail.history.map((h) => h.cpuPct),
-                      );
-                      const x = 8 + (idx / (detail.history.length - 1)) * 304;
-                      const y = 60 - (Math.min(maxCpu, s.cpuPct) / maxCpu) * 48;
-                      return `${x.toFixed(1)},${y.toFixed(1)}`;
-                    })
-                    .join(' ')}
-                />
-              </svg>
-            </div>
-          )}
-
-          <div>
-            <div className="kv-label label-gap-6">
-              Command line (secrets redacted)
-            </div>
-            <div className="code-line">{detail.process.cmdPreview}</div>
-          </div>
-
-          <div>
-            <div className="kv-label label-gap-6">
-              Lineage
-            </div>
-            <div className="feed-list">
-              {detail.parent ? (
-                <button
-                  type="button"
-                  className="culprit-item"
-                  onClick={() => onSelectPid(detail.parent!.pid)}
-                >
-                  <div className="culprit-top">
-                    <span className="culprit-name">Parent: {detail.parent.name}</span>
-                    <span className="culprit-metrics">PID {detail.parent.pid}</span>
-                  </div>
-                </button>
-              ) : (
-                <div className="card-subtitle">Root process (no parent in user space)</div>
-              )}
-
-              {detail.children.slice(0, 6).map((child) => (
-                <button
-                  key={child.pid}
-                  type="button"
-                  className="culprit-item"
-                  onClick={() => onSelectPid(child.pid)}
-                >
-                  <div className="culprit-top">
-                    <span className="culprit-name">Child: {child.name}</span>
-                    <span className="culprit-metrics">
-                      {formatPercent(child.cpuPct)} / PID {child.pid}
-                    </span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {detail.ipcChannels.length > 0 && (
-            <div>
-              <div className="kv-label label-gap-6">
-                IPC channels ({detail.ipcChannels.length})
-              </div>
-              <div className="feed-list">
-                {detail.ipcChannels.slice(0, 5).map((ch) => {
-                  const peerPid =
-                    ch.sourcePid === detail.process.pid ? ch.targetPid : ch.sourcePid;
-                  const peerName =
-                    ch.sourcePid === detail.process.pid ? ch.targetName : ch.sourceName;
-                  return (
-                    <button
-                      key={ch.id}
-                      type="button"
-                      className="culprit-item"
-                      onClick={() => onSelectPid(peerPid)}
-                    >
-                      <div className="culprit-top">
-                        <span className="culprit-name">{peerName}</span>
-                        <span className="quiet-tag">{formatChannelType(ch.channelType)}</span>
-                      </div>
-                      <span className="culprit-reason mono">{ch.endpoint}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Safe two-step process termination control */}
-          <div className="inspector-divider">
-            {detail.process.isProtected ? (
-              <p className="card-subtitle">
-                Protected system process cannot be terminated from Sightglass
-              </p>
-            ) : confirmKillPid === detail.process.pid ? (
-              <div className="toolbar-row">
-                <span className="card-subtitle">Terminate PID {detail.process.pid}?</span>
-                <div className="filter-group">
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => setConfirmKillPid(null)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    onClick={async () => {
-                      await onTerminatePid(detail.process.pid);
-                      setConfirmKillPid(null);
-                      onSelectPid(null);
-                    }}
-                  >
-                    Confirm end
-                  </button>
-                </div>
-              </div>
-            ) : (
               <button
                 type="button"
-                className="btn btn-danger"
-                onClick={() => setConfirmKillPid(detail.process.pid)}
+                className="sort-hdr"
+                onClick={() => onSelectPid(null)}
+                aria-label="Close inspector"
               >
-                End process
+                <X size={14} strokeWidth={1.6} />
               </button>
+            </div>
+
+            <div className="inspector-kv">
+              <div className="inspector-kv-cell">
+                <div className="kv-k">CPU</div>
+                <div className="kv-v">{formatPercent(detail.process.cpuPct)}</div>
+              </div>
+              <div className="inspector-kv-cell">
+                <div className="kv-k">Resident memory</div>
+                <div className="kv-v">{formatBytes(detail.process.memoryBytes)}</div>
+              </div>
+              <div className="inspector-kv-cell">
+                <div className="kv-k">Disk I/O</div>
+                <div className="kv-v">
+                  {formatRate(detail.process.diskReadBps + detail.process.diskWriteBps)}
+                </div>
+              </div>
+              <div className="inspector-kv-cell">
+                <div className="kv-k">Uptime</div>
+                <div className="kv-v">{formatDuration(detail.process.runTimeSecs)}</div>
+              </div>
+            </div>
+
+            {detail.history.length > 1 && (
+              <section className="rail-section">
+                <div className="rail-head">
+                  <span className="rail-title">CPU trajectory</span>
+                  <span className="pane-bar-meta">{detail.history.length} ticks</span>
+                </div>
+                <div className="rail-body">
+                  <svg width="100%" height="58" viewBox="0 0 304 58" aria-label="Process CPU history">
+                    <line x1="0" x2="304" y1="29" y2="29" stroke="var(--rule)" strokeWidth="1" />
+                    <polyline
+                      fill="none"
+                      stroke="var(--accent)"
+                      strokeWidth="1.5"
+                      points={detail.history
+                        .map((s, idx) => {
+                          const maxCpu = Math.max(20, ...detail.history.map((h) => h.cpuPct));
+                          const x = 4 + (idx / (detail.history.length - 1)) * 296;
+                          const y = 52 - (Math.min(maxCpu, s.cpuPct) / maxCpu) * 44;
+                          return `${x.toFixed(1)},${y.toFixed(1)}`;
+                        })
+                        .join(' ')}
+                    />
+                  </svg>
+                </div>
+              </section>
             )}
-          </div>
-        </aside>
-      )}
-    </div>
+
+            <section className="rail-section">
+              <div className="rail-head">
+                <span className="rail-title">Command line</span>
+                <span className="pane-bar-meta">secrets redacted</span>
+              </div>
+              <div className="rail-body">
+                <div className="cmd-box">{detail.process.cmdPreview}</div>
+              </div>
+            </section>
+
+            <section className="rail-section">
+              <div className="rail-head">
+                <span className="rail-title">Lineage</span>
+                <span className="pane-bar-meta">{detail.children.length} children</span>
+              </div>
+              <div className="ruled-list">
+                {detail.parent ? (
+                  <button
+                    type="button"
+                    className="ruled-item"
+                    onClick={() => onSelectPid(detail.parent!.pid)}
+                  >
+                    <div className="ruled-top">
+                      <span className="ruled-name">Parent: {detail.parent.name}</span>
+                      <span className="ruled-stat">PID {detail.parent.pid}</span>
+                    </div>
+                  </button>
+                ) : (
+                  <div className="rail-body">
+                    <span className="pane-bar-meta">Root process</span>
+                  </div>
+                )}
+                {detail.children.slice(0, 6).map((child) => (
+                  <button
+                    key={child.pid}
+                    type="button"
+                    className="ruled-item"
+                    onClick={() => onSelectPid(child.pid)}
+                  >
+                    <div className="ruled-top">
+                      <span className="ruled-name">Child: {child.name}</span>
+                      <span className="ruled-stat">
+                        {formatPercent(child.cpuPct)} / PID {child.pid}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {detail.ipcChannels.length > 0 && (
+              <section className="rail-section">
+                <div className="rail-head">
+                  <span className="rail-title">IPC channels</span>
+                  <span className="pane-bar-meta">{detail.ipcChannels.length}</span>
+                </div>
+                <div className="ruled-list">
+                  {detail.ipcChannels.slice(0, 6).map((ch) => {
+                    const peerPid =
+                      ch.sourcePid === detail.process.pid ? ch.targetPid : ch.sourcePid;
+                    const peerName =
+                      ch.sourcePid === detail.process.pid ? ch.targetName : ch.sourceName;
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        className="ruled-item"
+                        onClick={() => onSelectPid(peerPid)}
+                      >
+                        <div className="ruled-top">
+                          <span className="ruled-name">{peerName}</span>
+                          <span className="mono-badge">{formatChannelType(ch.channelType)}</span>
+                        </div>
+                        <span className="ruled-sub mono">{ch.endpoint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className="rail-section">
+              <div className="rail-body">
+                {detail.process.isProtected ? (
+                  <span className="pane-bar-meta">
+                    Protected system process cannot be terminated
+                  </span>
+                ) : confirmKillPid === detail.process.pid ? (
+                  <div className="inline-actions">
+                    <span className="pane-bar-meta">End PID {detail.process.pid}?</span>
+                    <button
+                      type="button"
+                      className="tool-btn"
+                      onClick={() => setConfirmKillPid(null)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="tool-btn tool-btn-danger"
+                      onClick={async () => {
+                        await onTerminatePid(detail.process.pid);
+                        setConfirmKillPid(null);
+                        onSelectPid(null);
+                      }}
+                    >
+                      Confirm end
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="tool-btn tool-btn-danger"
+                    onClick={() => setConfirmKillPid(detail.process.pid)}
+                  >
+                    End process
+                  </button>
+                )}
+              </div>
+            </section>
+          </aside>
+        )}
+      </div>
+    </>
   );
 }
