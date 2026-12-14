@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Sightglass logo (monochrome black)</title>
+  <g id="symbol">
+    <path fill="#111111" d="M 45 119 A 95 95 0 0 1 235 119 H 197 A 57 57 0 0 0 83 119 Z"/>
+    <path fill="#111111" d="M 211 137 A 95 95 0 0 1 21 137 H 59 A 57 57 0 0 0 173 137 Z"/>
+    <circle cx="128" cy="128" r="24" fill="#111111"/>
+  </g>
+</svg>

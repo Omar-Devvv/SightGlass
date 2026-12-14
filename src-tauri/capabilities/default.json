@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least-privilege capability for Sightglass main telemetry window.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

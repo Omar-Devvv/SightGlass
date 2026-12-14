@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Sightglass favicon</title>
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="#131619"/>
+  <g transform="translate(32 32) scale(0.75)">
+    <path fill="#ECEFF2" d="M 45 118 A 95 95 0 0 1 235 118 H 196 A 56 56 0 0 0 84 118 Z"/>
+    <path fill="#ECEFF2" d="M 211 138 A 95 95 0 0 1 21 138 H 60 A 56 56 0 0 0 172 138 Z"/>
+    <circle cx="128" cy="128" r="26" fill="#2EC4B6"/>
+  </g>
+</svg>

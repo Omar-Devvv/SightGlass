@@ -1,0 +1,110 @@
+/* Sightglass Design System Tokens
+ * World: Optical bench instruments and anodized graphite gauges.
+ * Neutral ramp: Graphite with borosilicate teal accent (#2EC4B6 dark / #157F73 light).
+ * Spacing: Strict 4px grid. Radii follow nested radius math.
+ */
+
+:root {
+  /* Typography */
+  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 4px Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Nested Radius Scale */
+  --radius-keycap: 4px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+
+  /* Single Motion Easing Curve */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-med: 200ms;
+  --dur-enter: 320ms;
+
+  /* Layout Dimensions */
+  --sidebar-width: 240px;
+  --topbar-height: 56px;
+}
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface-rail: #0e1012;
+  --surface-canvas: #131619;
+  --surface-card: #181c20;
+  --surface-raised: #21262c;
+  --surface-hover: #262c33;
+
+  --hairline: rgba(236, 239, 242, 0.08);
+  --hairline-strong: rgba(236, 239, 242, 0.14);
+  --top-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+
+  --ink-primary: #eceff2;
+  --ink-secondary: #9aa3ae;
+  --ink-muted: #727c88;
+
+  /* Single instrument accent: Borosilicate Teal */
+  --accent: #2ec4b6;
+  --accent-muted: rgba(46, 196, 182, 0.14);
+  --accent-ink: #081716;
+
+  /* Secondary chart series (quiet neutral-cool steps) */
+  --series-mem: #7b8fa6;
+  --series-disk: #c89d54;
+  --series-net: #64748b;
+
+  /* Toned semantic states (meaning only) */
+  --sig-ok: #3db882;
+  --sig-warn: #d89b3c;
+  --sig-crit: #df5a57;
+  --sig-crit-bg: rgba(223, 90, 87, 0.12);
+  --sig-warn-bg: rgba(216, 155, 60, 0.12);
+  --sig-ok-bg: rgba(61, 184, 130, 0.12);
+
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --surface-rail: #f1f3f5;
+  --surface-canvas: #f7f8fa;
+  --surface-card: #ffffff;
+  --surface-raised: #eceff2;
+  --surface-hover: #e5e9ee;
+
+  --hairline: rgba(20, 23, 26, 0.09);
+  --hairline-strong: rgba(20, 23, 26, 0.16);
+  --top-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+
+  --ink-primary: #14171a;
+  --ink-secondary: #4c5560;
+  --ink-muted: #6c7682;
+
+  --accent: #147a6e;
+  --accent-muted: rgba(20, 122, 110, 0.11);
+  --accent-ink: #ffffff;
+
+  --series-mem: #52657c;
+  --series-disk: #a67628;
+  --series-net: #6f7c8c;
+
+  --sig-ok: #15803d;
+  --sig-warn: #b45309;
+  --sig-crit: #b91c1c;
+  --sig-crit-bg: rgba(185, 28, 28, 0.08);
+  --sig-warn-bg: rgba(180, 83, 9, 0.08);
+  --sig-ok-bg: rgba(21, 128, 61, 0.08);
+
+  --shadow-popover: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
