@@ -1,117 +1,199 @@
 <p align="center">
-  <img src="brand/sightglass-app-icon.svg" width="84" height="84" alt="Sightglass app icon" />
+  <img src="brand/sightglass-app-icon.svg" width="76" height="76" alt="Sightglass icon" />
 </p>
 
 <h1 align="center">Sightglass</h1>
 
 <p align="center">
-  A local desktop instrument for inspecting live processes, inter-process communication, resource anomalies, and system slowdowns.
+  A local desktop system telemetry instrument built with Tauri 2.0, Rust, SQLite, and React.<br />
+  See every running process, how background services talk to each other, what spiked unexpectedly, and which applications are slowing your machine down.
+</p>
+
+<p align="center">
+  <a href="#download">Download (.dmg / .exe)</a> &middot;
+  <a href="#screenshots">Screenshots</a> &middot;
+  <a href="#architecture">Architecture</a> &middot;
+  <a href="#rust-performance">Performance</a> &middot;
+  <a href="#security">Security</a>
+</p>
+
+<br />
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-light.png" />
+    <img src="docs/screenshots/overview-light.png" alt="Sightglass live telemetry workbench" width="100%" />
+  </picture>
 </p>
 
 ---
 
-## What Sightglass shows you
+## Why Sightglass
 
-- **Live process topology:** Inspect parent-child lineages in a flat table, indented hierarchy tree, or interactive multi-tier graph overlaid with active IPC channels.
-- **Per-application resource accounting:** Roll up multi-process apps (browsers, Electron apps, compiler toolchains, databases) alongside individual PIDs across CPU, resident memory, disk throughput, and network traffic.
-- **Unusual consumption detection:** Zero-allocation O(1) rolling `RingStats` baselines in Rust flag statistical z-score CPU spikes, sustained memory growth, disk I/O thrash, child-process spawn bursts, and global contention.
-- **Background IPC visibility:** Correlates live Unix domain sockets, loopback TCP pairs, POSIX pipes, and worker channels across macOS, Linux, and Windows so you can see which background services talk to each other.
-- **SQLite performance timeline:** Persists sampled metrics, top process snapshots, anomalies, and slowdown episodes to a local WAL-mode SQLite database for historical scrubbing from 5 minutes to 24 hours.
-- **Slowdown attribution:** Scores real-time CPU, memory, and I/O contention and ranks the exact applications responsible with plain-language explanations.
+Standard task managers show a flat list of numbers in the current second. When your fans spin up or your machine stutters ten minutes ago, they rarely tell you *which parent spawned the runaway worker*, *which background daemons are talking over a local socket*, or *which application bundle caused the slowdown*.
 
-## Architecture
+Sightglass runs a native Rust monitoring engine locally on macOS, Windows, and Linux and streams structured telemetry into a lightweight desktop workbench (~5 MB app bundle, zero cloud backend, zero outbound network calls).
 
-```
-React 19 + TypeScript (Vite)        Overview · Process Explorer · Topology · IPC · Timeline · Anomalies
-        │  Tauri 2.0 Commands & Events (strict CSP, zero inline styles, least-privilege capabilities)
-Rust Monitoring Engine (src-tauri)  sysinfo telemetry · O(1) RingStats analyzer · slowdown attribution
-        ├── OS APIs                 macOS lsof socket/TCP · Linux /proc/fd & /proc/net · Windows IPC
-        └── Embedded SQLite         rusqlite (bundled) · WAL mode · parameterized queries · 0600 perms
-```
+### Core capabilities
 
-## Rust performance engineering
+- **Live hardware & per-core telemetry:** Real-time CPU utilization with a per-core vertical micro-meter, physical + swap memory pressure, aggregate and per-process disk read/write throughput, and per-interface network rates.
+- **Process explorer & parent-child tree:** Inspect processes in flat or indented hierarchy tree modes, filter by application/background/anomalous drift, inspect per-process historical CPU trajectories, and safely terminate user-owned processes with OS guardrails.
+- **Process & IPC topology graph:** Interactive multi-tier schematic separating root daemons, services, helpers, and sub-processes — overlaid with live Unix domain sockets, loopback TCP sessions, and pipes.
+- **Statistical anomaly detection:** Zero-allocation O(1) rolling baselines in Rust detect CPU spikes, sustained memory growth, disk I/O thrash, child-process spawn bursts, and system contention automatically.
+- **Slowdown attribution:** Computes a composite CPU/memory/I/O contention score (0–100) and ranks the exact applications responsible with concrete root-cause explanations.
+- **SQLite performance timeline:** Persists sampled metrics, top process snapshots, anomalies, and slowdown episodes into a local WAL-mode SQLite database so you can scrub history across 5m, 15m, 30m, 1h, 2h, and 24h windows.
 
-Heavy telemetry work runs natively in Rust off the UI thread so the frontend stays light and responsive:
+---
 
-- **O(1) zero-allocation rolling statistics (`src-tauri/src/analyzer.rs`):** `RingStats<60>` replaces per-tick heap allocations and linear window scans with an inline fixed ring buffer plus running sum and sum-of-squares (with periodic drift resynchronization). Measured in `--release` mode across 500 processes × 120 ticks: **10.99 ms → 0.26 ms (42.2× speedup)** with mathematically identical mean and standard deviation.
-- **Immutable process metadata caching (`src-tauri/src/monitor.rs`):** Caches sanitized executable paths, redacted command lines, and `.app` bundle groupings per `(pid, start_time)` so each 1s tick refreshes only dynamic CPU, memory, and disk counters.
-- **Throttled IPC correlation & batched SQLite transactions (`src-tauri/src/os_ipc.rs`, `src-tauri/src/storage.rs`):** Socket discovery runs on a 4-second cadence and historical ticks commit in single prepared WAL transactions with automatic retention pruning.
+## Screenshots
 
-## Security posture
+### Overview — Studio Paper Light & Carbon Bench Dark
 
-Sightglass runs 100% locally with zero outbound network telemetry and self-hosted IBM Plex fonts:
+| Studio Paper Light | Carbon Bench Dark |
+| :---: | :---: |
+| ![Sightglass overview in light mode](docs/screenshots/overview-light.png) | ![Sightglass overview in dark mode](docs/screenshots/overview-dark.png) |
 
-- Least-privilege Tauri 2.0 capabilities (`core:default` only) and `freezePrototype: true`
-- Strict production CSP (`default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'`)
-- Automatic redaction of secret flags (`--password`, `--token`, `--api-key`, `user:pass@host`) and ANSI/control stripping on OS metadata
-- Restricted `0600` POSIX permissions on the local SQLite database and OS-enforced guardrails blocking termination of kernel/system/foreign-UID processes
+### Process Explorer — Parent Tree & Process Inspector
 
-See [SECURITY.md](SECURITY.md) and [security_best_practices_report.md](security_best_practices_report.md) for the full audit.
+Click any process to open the sticky inspector showing its live SQLite CPU trajectory, credential-redacted command line, clickable parent/child lineage, active IPC channels, and protected termination controls.
 
-## Download & Releases
+![Sightglass Process Explorer with Tree view and rustc Inspector](docs/screenshots/processes-tree.png)
 
-Prebuilt desktop installers are built automatically via [`.github/workflows/release.yml`](.github/workflows/release.yml):
+### Process & IPC Schematic Graph
 
-- **macOS (Apple Silicon & Intel):** `Sightglass_*_aarch64.dmg` / `Sightglass_*_x64.dmg`
-- **Windows (x64):** `Sightglass_*_x64-setup.exe` (NSIS installer) and `.msi`
-- **Linux (x64):** `.AppImage` and `.deb`
+Hover or select any node to trace its parent-child spawn lineage (solid curves) alongside live inter-process communication over Unix sockets, pipes, and loopback TCP (dashed teal arcs).
 
-To publish a new GitHub Release with `.dmg` and `.exe` downloads:
+![Sightglass Process Relationships and IPC Schematic Graph](docs/screenshots/process-graph.png)
+
+---
+
+## Download
+
+### Prebuilt installers (`.dmg`, `.exe`, `.AppImage`)
+
+Download the latest release from the repository's **Releases** page once published:
+
+| Platform | Installer |
+|---|---|
+| macOS (Apple Silicon) | `Sightglass_*_aarch64.dmg` |
+| macOS (Intel) | `Sightglass_*_x64.dmg` |
+| Windows (x64) | `Sightglass_*_x64-setup.exe` (NSIS) / `.msi` |
+| Linux (x64) | `.AppImage` / `.deb` |
+
+Releases are built automatically across macOS, Windows, and Linux via [`.github/workflows/release.yml`](.github/workflows/release.yml) whenever a version tag (`v*`) is pushed:
 
 ```bash
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-## Getting started
+### Build from source
 
-### Prerequisites
-
-- **Node.js** 20+ and **npm**
-- **Rust** 1.78+ (`cargo`, `rustc`)
-- **Platform Tauri 2.0 prerequisites:** Xcode Command Line Tools (macOS), WebView2 + MSVC Build Tools (Windows), or `libwebkit2gtk-4.1-dev` / `libayatana-appindicator3-dev` (Linux)
-
-### Install & run
+**Prerequisites:** Node.js 20+, Rust 1.78+, and [Tauri 2.0 platform prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
+git clone https://github.com/<your-username>/sightglass.git
+cd sightglass
 npm install
 
-# Run the full desktop application (Tauri 2.0 + Rust engine + SQLite)
+# Run the live desktop application in development mode
 npm run tauri dev
 
-# Build a release desktop bundle
+# Build a release desktop installer (.dmg on macOS, .exe/.msi on Windows, .AppImage/.deb on Linux)
 npm run tauri build
 ```
 
-### Frontend preview & verification
+---
+
+## Architecture
+
+```
+React 19 + TypeScript (Vite)        Top toolbar · Hardware strip · Split-pane workbench · Status bar
+        │  Tauri 2.0 Commands & Events (strict CSP, zero inline styles, least-privilege capabilities)
+Rust Monitoring Engine (src-tauri)  sysinfo telemetry · O(1) RingStats analyzer · slowdown attribution
+        ├── Operating System APIs   macOS /usr/sbin/lsof · Linux /proc/fd & /proc/net · Windows IPC
+        └── Embedded SQLite         rusqlite (bundled) · WAL mode · parameterized queries · 0600 perms
+```
+
+### Cross-platform OS IPC discovery
+
+| Operating System | IPC Discovery Strategy |
+|---|---|
+| **macOS** | Invokes `/usr/sbin/lsof` by absolute path with static compile-time flags (no shell, bounded buffers) to correlate shared Unix domain socket paths and bidirectional loopback TCP endpoints across PIDs. |
+| **Linux** | Reads `/proc/<pid>/fd`, `/proc/net/unix`, and `/proc/net/tcp` directly in pure Rust with zero external subprocesses to map shared POSIX pipe inodes and Unix sockets. |
+| **Windows** | Tracks parent-child worker IPC lineages cleanly under Windows targets (structured for native Win32 IP Helper expansion). |
+
+---
+
+## Rust performance
+
+All heavy telemetry processing runs in Rust on background threads so the React webview only renders compact, pre-aggregated snapshots:
+
+- **O(1) zero-allocation rolling statistics (`src-tauri/src/analyzer.rs`):** `RingStats<60>` uses a stack-allocated fixed ring buffer with running sum and sum-of-squares (resynchronized every 256 writes to prevent IEEE-754 drift), eliminating per-tick heap allocations and O(W) scans.
+- **Immutable process metadata cache (`src-tauri/src/monitor.rs`):** Resolves executable paths, `.app` bundle groupings, and redacted command lines once per `(pid, start_time)` instead of re-reading OS process paths every second.
+- **Throttled IPC correlation & batched SQLite WAL writes (`src-tauri/src/os_ipc.rs`, `src-tauri/src/storage.rs`):** IPC discovery runs every 4 seconds and SQLite persists snapshots inside single prepared WAL transactions with automatic retention pruning (24 h metrics, 2 h per-PID snapshots, 7 d anomalies).
+
+### Measured release benchmark (`500 processes × 120 ticks`)
+
+| Implementation | Elapsed (`--release`) | Relative Speed |
+|---|---:|---:|
+| Naive `VecDeque` copy + linear scan | `10.81 ms` | `1.0×` |
+| Zero-allocation O(1) `RingStats<60>` | `0.26 ms` | **`42.1× faster`** |
+
+Reproduce locally:
 
 ```bash
-# Typecheck and build the React production bundle
-npm run build
-
-# Run Rust unit tests and the RingStats release benchmark
 cargo test --release --manifest-path src-tauri/Cargo.toml -- --nocapture
 ```
+
+---
+
+## Security
+
+Sightglass operates strictly locally with zero analytics, zero telemetry upload, and zero third-party CDNs:
+
+- **Least-privilege Tauri 2.0 capability (`src-tauri/capabilities/default.json`):** Grants only `core:default`. Shell, unrestricted filesystem, and remote HTTP plugins are disabled.
+- **Strict Content Security Policy (`src-tauri/tauri.conf.json`):** Production builds enforce `default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'none'` with `freezePrototype: true` and self-hosted `IBM Plex Sans` / `IBM Plex Mono` fonts.
+- **Zero DOM XSS sinks:** No `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `localStorage`, or inline `style={}` attributes anywhere in `src/`.
+- **Untrusted OS string sanitization & secret redaction (`src-tauri/src/sanitize.rs`):** Strips NUL bytes, control characters, and ANSI escapes from arbitrary process metadata and redacts `--password`, `--token`, `--api-key`, and `user:pass@host` URLs before display or SQLite storage.
+- **Local database privacy & process guardrails:** SQLite files are created with `0600` permissions (`0700` parent directory) on Unix using bound SQL parameters exclusively. Process termination blocks PID ≤ 1, Sightglass itself, protected OS daemons, and foreign-UID processes.
+
+See [SECURITY.md](SECURITY.md) and [security_best_practices_report.md](security_best_practices_report.md) for the complete audit report.
+
+---
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `1` – `6` | Switch between Overview, Processes, Graph, IPC, Timeline, and Anomalies |
+| `/` | Focus process search filter |
+| `Esc` | Close the Process Inspector pane |
+
+---
 
 ## Project structure
 
 ```
-brand/                         Master vector logos (100/100 audited SVGs)
-docs/BRAND.md                  Compact brand & logo usage guidelines
+brand/                         Audited 100/100 vector logo masters (color, dark, black, white, app icon)
+docs/
+  BRAND.md                     Compact brand and logo usage guidelines
+  screenshots/                 Rendered desktop screenshots
 src/
-  components/                  Overview, Processes, Topology, Channels, Timeline, Anomalies
-  lib/                         Tauri IPC bridge + formatting helpers
-  styles/                      Design tokens & zero-inline-style CSS
+  components/                  TopBar, HardwareStrip, StatusBar, Overview, Processes, Topology, Channels, Timeline, Anomalies
+  lib/                         Tauri IPC bridge and deterministic number/time formatters
+  styles/                      Design tokens and zero-inline-style workbench stylesheet
 src-tauri/
   capabilities/                Least-privilege Tauri 2.0 permissions
   icons/                       Multi-platform PNG, ICNS, and ICO app icons
   src/
-    analyzer.rs                O(1) RingStats anomaly detector & slowdown attribution
-    commands.rs                Validated Tauri 2.0 IPC command handlers
-    monitor.rs                 Cross-platform sysinfo monitoring engine + metadata cache
-    os_ipc.rs                  OS-specific Unix socket, pipe, and loopback TCP discovery
-    sanitize.rs                OS string sanitization, secret redaction & process guards
-    storage.rs                 Embedded WAL-mode SQLite historical metrics store
+    analyzer.rs                O(1) RingStats anomaly detection & slowdown attribution engine
+    commands.rs                Input-validated Tauri 2.0 IPC command handlers
+    monitor.rs                 Cross-platform sysinfo monitoring engine + process metadata cache
+    os_ipc.rs                  macOS, Linux, and Windows inter-process communication discovery
+    sanitize.rs                OS string sanitization, secret redaction & termination guardrails
+    storage.rs                 Embedded WAL-mode SQLite historical metrics & event store
 ```
 
 ## License
